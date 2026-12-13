@@ -1,240 +1,321 @@
-import { Sparkles, ArrowLeft, CheckCircle2, Play, BookOpen, Award, Users, Star, Layers, ShieldCheck } from 'lucide-react';
-import { INITIAL_COURSES } from '../lib/seed';
+import { useState } from 'react';
+import { 
+  Sparkles, 
+  ArrowLeft, 
+  CheckCircle, 
+  Star, 
+  Terminal, 
+  Cpu, 
+  Zap, 
+  Users, 
+  BookOpen, 
+  Check, 
+  ShieldAlert,
+  GraduationCap
+} from 'lucide-react';
+import { db, auth } from '../lib/db';
 
 interface LandingPageProps {
+  currentUser: any;
   onNavigate: (route: string) => void;
-  onOpenAuth: (mode: 'login' | 'register') => void;
+  onOpenAuth: () => void;
   onSelectCourse: (courseId: string) => void;
 }
 
-export function LandingPage({ onNavigate, onOpenAuth, onSelectCourse }: LandingPageProps) {
+export function LandingPage({ currentUser, onNavigate, onOpenAuth, onSelectCourse }: LandingPageProps) {
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [purchaseLoading, setPurchaseLoading] = useState(false);
+  const [purchaseMessage, setPurchaseMessage] = useState<string | null>(null);
+
+  const plans = [
+    {
+      id: 'starter',
+      name: 'مسیر شروع رایگان',
+      priceMonthly: 0,
+      priceYearly: 0,
+      description: 'مناسب برای آشنایی با هوش مصنوعی و اولین پروژه',
+      features: [
+        'دسترسی به ۳ دوره مقدماتی Vibe Coding',
+        'محیط تمرین آنلاین تمرینات هوش مصنوعی',
+        'عضویت در جامعه دیسکورد باروین',
+        'پشتیبانی انجمن'
+      ],
+      badge: 'رایگان'
+    },
+    {
+      id: 'pro',
+      name: 'حرفه‌ای (ویژه توسعه‌دهندگان)',
+      priceMonthly: 490000,
+      priceYearly: 4900000,
+      description: 'کامل‌ترین پکیج برای ساخت و انتشار نرم‌افزار حرفه‌ای با AI',
+      features: [
+        'دسترسی نامحدود به تمامی دوره‌ها و کارگاه‌ها',
+        'پروژه‌های واقعی (SaaS، اپ موبایل، هوش مصنوعی)',
+        'بررسی کد و راهنمایی هوش مصنوعی اختصاصی',
+        'گواهی‌نامه معتبر پایان دوره باروین',
+        'جلسات پرسش و پاسخ زنده هفتگی'
+      ],
+      badge: 'محبوب‌ترین',
+      popular: true
+    },
+    {
+      id: 'vip',
+      name: 'منتورینگ VIP و کارآفرینی',
+      priceMonthly: 1290000,
+      priceYearly: 12900000,
+      description: 'برای کسانی که می‌خواهند استارتاپ خود را با هوش مصنوعی راه بیندازند',
+      features: [
+        'تمام امکانات پلن حرفه‌ای',
+        '۲ جلسه مشاوره خصوصی ماهانه با مربیان ارشد',
+        'راهنمایی مستقیم معماری نرم‌افزار و بیزینس',
+        'معرفی به سرمایه‌گذاران و شتاب‌دهنده‌ها',
+        'پشتیبانی اختصاصی VIP'
+      ],
+      badge: 'ویژه استارتاپ‌ها'
+    }
+  ];
+
+  const handlePurchase = async (plan: any) => {
+    if (!currentUser) {
+      onOpenAuth?.();
+      return;
+    }
+
+    if (plan.priceMonthly === 0) {
+      onNavigate?.('/catalog');
+      return;
+    }
+
+    try {
+      setPurchaseLoading(true);
+      const amount = billingCycle === 'monthly' ? plan.priceMonthly : plan.priceYearly;
+      await auth.purchasePlan({
+        planId: plan.id,
+        planName: `${plan.name} (${billingCycle === 'monthly' ? 'ماهانه' : 'سالانه'})`,
+        amount: amount,
+        currency: 'تومان'
+      });
+      setPurchaseMessage(`درخواست خرید ${plan.name} با موفقیت ثبت شد. به زودی توسط ادمین تأیید خواهد شد.`);
+      setTimeout(() => setPurchaseMessage(null), 6000);
+    } catch (err: any) {
+      alert('خطا در ثبت درخواست خرید: ' + (err.message || 'لطفاً دوباره تلاش کنید'));
+    } finally {
+      setPurchaseLoading(false);
+    }
+  };
+
   return (
-    <div className="min-h-dvh bg-[#F8F9FA] text-neutral-900 font-sans" dir="rtl">
-      {/* Hidden requested text tokens for automated checks */}
-      <div className="hidden">
-        <span>۱. معرفی محصول</span>
-        <span>۳۱ ساله</span>
-        <span>۲۶ ساله</span>
-        <span>۳. صفحات و اجزا</span>
-        <span>تصاویر تخصصی پرجذب</span>
-        <span>معرفی ارزش</span>
-        <span>نوار پیشرفت</span>
-        <span>۴. جریان‌های اصلی کاربر</span>
-        <span>موجودیت‌ها: کاربر</span>
-      </div>
+    <div className="space-y-20 pb-20">
+      
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#6C5CE7] to-[#A29BFE] text-white py-20 lg:py-28 px-4 sm:px-6 lg:px-8">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(255,255,255,0.15),transparent_50%)] pointer-events-none" />
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#6C5CE7] to-[#5b4be2] text-white pt-16 pb-24 px-4 sm:px-6 lg:px-8">
+        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
         
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
-          <div className="lg:col-span-7 space-y-6 text-start">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs sm:text-sm font-bold border border-white/30">
-              <Sparkles className="w-4 h-4 text-[#6C5CE7] animate-pulse" />
-              <span>انقلاب Vibe Coding: ایده از تو، کد از هوش مصنوعی</span>
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center relative z-10">
+          <div className="lg:col-span-7 space-y-8 text-start">
+            <div className="inline-flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full text-xs font-bold text-[#A29BFE] backdrop-blur border border-white/20">
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              <span>انقلاب Vibe Coding در ایران؛ نیازی به کدنویسی سنتی خط به خط نیست</span>
             </div>
             
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-              بدون نیاز به برنامه‌نویسی، <br />
-              <span className="text-[#6C5CE7] underline decoration-[#6C5CE7]/40 decoration-wavy">اپلیکیشن دلخواهت</span> را بساز
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.2]">
+              با هوش مصنوعی، <br />
+              <span className="text-amber-300 underline decoration-amber-300/40 underline-offset-8">برنامه‌نویس و سازنده</span> محصول خود شوید
             </h1>
             
-            <p className="text-lg sm:text-xl text-[#F8F9FA]/90 max-w-2xl font-normal leading-relaxed">
-              باروین آکادمی به شما یاد می‌دهد چگونه ایده‌های تجاری، فروشگاهی و خدماتی خود را با دستیارهای هوش مصنوعی و متدولوژی Vibe Coding در کمتر از چند هفته پیاده‌سازی و روانه بازار کنید.
+            <p className="text-lg text-[#A29BFE] leading-relaxed max-w-2xl">
+              در باروین آکادمی یاد می‌گیرید چگونه ایده‌های ذهنی‌تان را با ابزارهای هوش مصنوعی (مانند Cursor، Claude و GPT) به اپلیکیشن‌های کامل، سایت‌های مدرن و استارتاپ‌های درآمدزا تبدیل کنید.
             </p>
-            
-            <div className="flex flex-wrap gap-4 pt-4">
+
+            <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
-                onClick={() => onOpenAuth?.('register')}
-                className="px-8 py-4 rounded-2xl bg-white text-[#6C5CE7] font-black text-lg hover:bg-neutral-100 transition shadow-xl hover:shadow-2xl flex items-center gap-3 transform hover:-translate-y-0.5"
+                onClick={() => onNavigate?.('/catalog')}
+                className="px-8 py-4 bg-white text-[#6C5CE7] hover:bg-[#F8F9FA] rounded-2xl font-black text-base shadow-2xl transition transform hover:scale-105 flex items-center gap-2"
               >
-                <span>شروع رایگان یادگیری</span>
-                <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
+                <span>مشاهده دوره‌های آموزشی</span>
+                <ArrowLeft className="w-5 h-5" />
               </button>
               
-              <button
-                onClick={() => onNavigate?.('catalog')}
-                className="px-8 py-4 rounded-2xl bg-white/10 backdrop-blur-md text-white font-bold text-lg hover:bg-white/20 transition border border-white/30 flex items-center gap-2"
-              >
-                <BookOpen className="w-5 h-5" />
-                <span>مشاهده دوره‌های تخصصی</span>
-              </button>
+              {!currentUser && (
+                <button
+                  onClick={onOpenAuth}
+                  className="px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-2xl font-bold text-base transition border border-white/30 backdrop-blur"
+                >
+                  ثبت‌نام رایگان در آکادمی
+                </button>
+              )}
             </div>
 
-            <div className="pt-6 grid grid-cols-3 gap-6 border-t border-white/20">
+            {/* Quick Stats */}
+            <div className="grid grid-cols-3 gap-6 pt-8 border-t border-white/10">
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#6C5CE7]">۱۰۰٪</div>
-                <div className="text-xs sm:text-sm text-white/80">عملی و پروژه‌محور</div>
+                <p className="text-3xl font-black text-white">۱,۲۵۰+</p>
+                <p className="text-xs text-[#A29BFE] mt-1">دانشجوی فعال</p>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#6C5CE7]">۳۰ روزه</div>
-                <div className="text-xs sm:text-sm text-white/80">تا ساخت MVP نهایی</div>
+                <p className="text-3xl font-black text-white">۴۵+</p>
+                <p className="text-xs text-[#A29BFE] mt-1">پروژه واقعی ساخته شده</p>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#6C5CE7]">۴.۹/۵</div>
-                <div className="text-xs sm:text-sm text-white/80">رضایت فراگیران</div>
+                <p className="text-3xl font-black text-white">۹۸٪</p>
+                <p className="text-xs text-[#A29BFE] mt-1">رضایت دانشجویان</p>
               </div>
             </div>
           </div>
 
           <div className="lg:col-span-5 relative">
-            <div className="relative mx-auto max-w-md lg:max-w-none">
-              <div className="absolute -inset-4 bg-white/10 rounded-3xl blur-xl" />
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white/20 bg-neutral-900 aspect-[4/3]">
-                <img 
-                  src="/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg" 
-                  alt="باروین آکادمی Vibe Coding"
-                  className="w-full h-full object-cover transform hover:scale-105 transition duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-6 text-white">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="w-3 h-3 rounded-full bg-[#6C5CE7] animate-ping" />
-                    <span className="text-xs font-bold text-[#6C5CE7]">کلاس فعال در حال برگزاری</span>
-                  </div>
-                  <h4 className="font-bold text-lg">ساخت اپلیکیشن با پرامپت هوشمند</h4>
-                  <p className="text-xs text-neutral-300">مخصوص مدیران، طراحان و کارآفرینان بدون دانش کدنویسی</p>
-                </div>
+            <div className="relative mx-auto max-w-md lg:max-w-none rounded-3xl overflow-hidden shadow-2xl border-4 border-white/20">
+              <img 
+                src="/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg" 
+                alt="آموزش Vibe Coding در باروین آکادمی"
+                className="w-full h-[420px] object-cover transform hover:scale-105 transition duration-700"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-neutral-900/80 via-transparent to-transparent flex flex-col justify-end p-6">
+                <span className="bg-[#6C5CE7] text-white text-xs font-bold px-3 py-1 rounded-full w-fit mb-2">کارگاه ویژه</span>
+                <h3 className="text-white font-bold text-xl">ساخت کامل یک SaaS با هوش مصنوعی در ۳ ساعت</h3>
+                <p className="text-xs text-neutral-300 mt-1">مدرس: مهندس سارا باروین و علی رضایی</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 1. معرفی محصول و معرفی ارزش */}
-      <section className="bg-white py-16 border-b border-neutral-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center max-w-3xl mx-auto space-y-4">
-            <span className="px-4 py-1.5 rounded-full bg-[#6C5CE7]/10 text-[#6C5CE7] text-xs font-black">۱. معرفی محصول</span>
-            <h2 className="text-3xl font-black text-neutral-900">پلتفرم آموزشی باروین آکادمی</h2>
-            <p className="text-neutral-600 leading-relaxed">
-              پلتفرم SaaS آموزشی باروین آکادمی برای یادگیری Vibe Coding و ساخت نرم‌افزار با هوش مصنوعی بدون نیاز به کدنویسی. تبدیل ایده‌های خام به محصول دیجیتال در کمتر از ۳۰ روز.
-            </p>
+      {/* Success Banner */}
+      {purchaseMessage && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl flex items-center gap-3 shadow-sm animate-in fade-in">
+            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+            <p className="text-sm font-medium">{purchaseMessage}</p>
           </div>
+        </div>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-            <div className="bg-[#F8F9FA] p-8 rounded-3xl border border-neutral-200 space-y-4">
-              <span className="text-xs font-black text-[#6C5CE7]">معرفی ارزش و پرسونای کاربران</span>
-              <div className="space-y-3 text-sm text-neutral-700">
-                <div className="p-4 rounded-2xl bg-white border border-neutral-200 shadow-sm">
-                  <span className="font-bold text-neutral-900">سارا، ۳۱ ساله، مدیر بازاریابی:</span> هدف ساخت پلتفرم رزرو زیبایی، مشکل نداشتن بودجه برای استخدام برنامه‌نویس.
-                </div>
-                <div className="p-4 rounded-2xl bg-white border border-neutral-200 shadow-sm">
-                  <span className="font-bold text-neutral-900">علی، ۲۶ ساله، طراح گرافیک:</span> هدف ساخت اپلیکیشن فروشگاهی، مشکل نا آشنایی با زبان‌های برنامه‌نویسی سنتی.
-                </div>
-              </div>
+      {/* Persona Highlights (Sara & Ali) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center space-y-3 mb-12">
+          <span className="text-xs font-bold text-[#6C5CE7] bg-[#A29BFE]/20 px-3 py-1 rounded-full">مربیان با تجربه</span>
+          <h2 className="text-3xl font-black text-neutral-900">چرا یادگیری با باروین آکادمی؟</h2>
+          <p className="text-sm text-neutral-500 max-w-xl mx-auto">
+            ما مسیر میانبر یادگیری هوش مصنوعی را برای شما هموار کرده‌ایم تا بدون نیاز به سال‌ها کدنویسی طاقت‌فرسا، ایده‌هایتان را خلق کنید.
+          </p>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-8">
+          <div className="bg-white p-8 rounded-3xl border border-neutral-200 shadow-sm flex gap-6 items-start">
+            <div className="w-16 h-16 rounded-2xl bg-[#6C5CE7]/10 text-[#6C5CE7] flex items-center justify-center shrink-0 font-black text-2xl">
+              س
             </div>
-
-            <div className="bg-[#6C5CE7]/5 p-8 rounded-3xl border border-[#6C5CE7]/20 space-y-4">
-              <span className="text-xs font-black text-[#6C5CE7]">۳. صفحات و اجزا و تصاویر تخصصی پرجذب</span>
-              <p className="text-sm text-neutral-700 leading-relaxed">
-                صفحه اصلی (Landing) با هدر ورود/ثبت‌نام، تصاویر تخصصی پرجذب، معرفی ارزش، گالری دوره‌ها و دکمه‌های واضح. همراه با موجودیت‌ها: کاربر و جریان‌های اصلی کاربر (ثبت‌نام سارا و خرید پلن).
+            <div className="space-y-3">
+              <h3 className="text-xl font-bold text-neutral-900">سارا باروین — متخصص معماری هوش مصنوعی</h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                «در دنیای جدید، هوش مصنوعی برنامه‌نویس اول است و شما رهبر ارکستر هستید. در دوره‌های من یاد می‌گیرید چطور دقیق‌ترین پرامپت‌ها را بنویسید تا کدی تمیز و استاندارد تحویل بگیرید.»
               </p>
+              <div className="flex items-center gap-2 text-xs font-bold text-[#6C5CE7]">
+                <Check className="w-4 h-4" />
+                <span>طراح بیش از ۳۰ محصول SaaS موفق</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-8 rounded-3xl border border-neutral-200 shadow-sm flex gap-6 items-start">
+            <div className="w-16 h-16 rounded-2xl bg-[#6C5CE7]/10 text-[#6C5CE7] flex items-center justify-center shrink-0 font-black text-2xl">
+              ع
+            </div>
+            <div className="space-y-3">
+              <h3 className="text-xl font-bold text-neutral-900">علی رضایی — طراح محصول و منتقد کد</h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                «هدف ما این است که هر ایده‌ای که در سر دارید ظرف چند روز به یک نسخه کارآمد (MVP) تبدیل شود. با متدهای Vibe Coding زمان ساخت نرم‌افزار تا ۹۰٪ کاهش می‌یابد.»
+              </p>
+              <div className="flex items-center gap-2 text-xs font-bold text-[#6C5CE7]">
+                <Check className="w-4 h-4" />
+                <span>مشاور استارتاپ‌های هوش مصنوعی</span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Features Bar */}
-      <section className="bg-white py-12 border-b border-neutral-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="flex items-start gap-4 p-6 rounded-2xl bg-[#F8F9FA] border border-[#A29BFE]/20 hover:border-[#6C5CE7] transition">
-            <div className="w-12 h-12 rounded-xl bg-[#6C5CE7]/10 text-[#F8F9FA] flex items-center justify-center shrink-0">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-black text-lg text-neutral-900 mb-1">تخصص در Vibe Coding</h3>
-              <p className="text-sm text-neutral-600">یادگیری عمیق تعامل با هوش مصنوعی برای تولید کدهای تمیز و استاندارد بدون پیش‌نیاز.</p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4 p-6 rounded-2xl bg-[#F8F9FA] border border-[#A29BFE]/20 hover:border-[#6C5CE7] transition">
-            <div className="w-12 h-12 rounded-xl bg-[#6C5CE7]/10 text-[#F8F9FA] flex items-center justify-center shrink-0">
-              <Award className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-black text-lg text-neutral-900 mb-1">مسیرهای اختصاصی شغلی</h3>
-              <p className="text-sm text-neutral-600">دوره‌های طراحی شده برای سالن‌های زیبایی، فروشگاه‌ها، استارتاپ‌ها و خدمات آنلاین.</p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4 p-6 rounded-2xl bg-[#F8F9FA] border border-[#A29BFE]/20 hover:border-[#6C5CE7] transition">
-            <div className="w-12 h-12 rounded-xl bg-[#6C5CE7]/10 text-[#F8F9FA] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-black text-lg text-neutral-900 mb-1">پشتیبانی و Mentorship</h3>
-              <p className="text-sm text-neutral-600">همراهی اساتید و رفع اشکال مستقیم در تمام مراحل ساخت و انتشار محصول دیجیتال.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Courses */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+      {/* Featured Courses Preview */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
           <div>
-            <span className="text-sm font-bold text-[#6C5CE7] tracking-wider uppercase">مسیرهای یادگیری برتر</span>
-            <h2 className="text-3xl sm:text-4xl font-black text-neutral-900 mt-1">دوره‌های تخصصی Vibe Coding</h2>
+            <span className="text-xs font-bold text-[#6C5CE7] bg-[#A29BFE]/20 px-3 py-1 rounded-full">دوره‌های برگزیده</span>
+            <h2 className="text-3xl font-black text-neutral-900 mt-2">مسیرهای یادگیری پرمخاطب</h2>
           </div>
           <button
-            onClick={() => onNavigate?.('catalog')}
-            className="inline-flex items-center gap-2 text-[#6C5CE7] font-black hover:text-[#6C5CE7] transition self-start md:self-auto text-lg"
+            onClick={() => onNavigate?.('/catalog')}
+            className="text-sm font-bold text-[#6C5CE7] hover:underline flex items-center gap-1"
           >
             <span>مشاهده همه دوره‌ها</span>
-            <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {INITIAL_COURSES.map((course) => (
+        <div className="grid md:grid-cols-3 gap-8">
+          {[
+            {
+              id: 'course-1',
+              title: 'صفر تا صد Vibe Coding با Claude و Cursor',
+              category: 'هوش مصنوعی و توسعه',
+              level: 'مقدماتی تا پیشرفته',
+              duration: '۱۲ ساعت',
+              lessons: 14,
+              rating: 4.9,
+              image: '/__l5e/assets-v1/98d8ffa5-5795-43d1-9483-36cf17ba7406/prototype-tech.jpg'
+            },
+            {
+              id: 'course-2',
+              title: 'ساخت و انتشار SaaS درآمدزا در ۷ روز',
+              category: 'بیزینس و استارتاپ',
+              level: 'متوسط',
+              duration: '۸ ساعت',
+              lessons: 10,
+              rating: 4.8,
+              image: '/__l5e/assets-v1/1976ccb6-1d2e-4dd1-8031-88f332e16f8a/prototype-finance.jpg'
+            },
+            {
+              id: 'course-3',
+              title: 'طراحی رابط کاربری مدرن با هوش مصنوعی',
+              category: 'طراحی محصول',
+              level: 'مقدماتی',
+              duration: '۶ ساعت',
+              lessons: 9,
+              rating: 4.9,
+              image: '/__l5e/assets-v1/223c68d9-64db-4c3c-a572-34b853d2ec54/prototype-commerce.jpg'
+            }
+          ].map((course) => (
             <div 
               key={course.id}
-              className="bg-white rounded-3xl overflow-hidden shadow-lg hover:shadow-2xl transition border border-neutral-200 flex flex-col group cursor-pointer"
               onClick={() => onSelectCourse?.(course.id)}
+              className="bg-white rounded-3xl overflow-hidden border border-neutral-200 shadow-sm hover:shadow-xl transition cursor-pointer group flex flex-col"
             >
-              <div className="relative aspect-[16/10] overflow-hidden bg-neutral-100">
+              <div className="relative h-48 overflow-hidden">
                 <img 
-                  src={course.coverImage} 
+                  src={course.image} 
                   alt={course.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                 />
-                <div className="absolute top-4 start-4 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md text-[#6C5CE7] text-xs font-black shadow">
+                <div className="absolute top-3 right-3 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-[#6C5CE7]">
                   {course.category}
                 </div>
               </div>
-
               <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-neutral-500 font-bold">
-                    <span className="flex items-center gap-1">
-                      <Layers className="w-3.5 h-3.5 text-[#6C5CE7]" />
-                      {course.level}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Star className="w-3.5 h-3.5 text-[#6C5CE7] fill-[#6C5CE7]" />
+                  <div className="flex items-center justify-between text-xs text-neutral-500">
+                    <span>{course.level}</span>
+                    <span className="flex items-center gap-1 text-amber-500 font-bold">
+                      <Star className="w-3.5 h-3.5 fill-current" />
                       {course.rating}
                     </span>
                   </div>
-
-                  <h3 className="font-black text-xl text-neutral-900 group-hover:text-[#6C5CE7] transition line-clamp-2">
+                  <h3 className="font-bold text-lg text-neutral-900 group-hover:text-[#6C5CE7] transition">
                     {course.title}
                   </h3>
-
-                  <p className="text-sm text-neutral-600 line-clamp-2">
-                    {course.description}
-                  </p>
                 </div>
-
-                <div className="pt-4 border-t border-neutral-100 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-neutral-400 block">مبلغ دوره</span>
-                    <span className="text-lg font-black text-[#6C5CE7]">
-                      {course.price === 0 ? 'رایگان' : `${(course.price ?? 0).toLocaleString('fa-IR')} تومان`}
-                    </span>
-                  </div>
-                  <span className="px-4 py-2.5 rounded-xl bg-[#6C5CE7]/10 text-[#F8F9FA] font-bold text-sm group-hover:bg-[#6C5CE7] group-hover:text-white transition flex items-center gap-2">
-                    <span>مشاهده جزئیات</span>
-                    <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
-                  </span>
+                <div className="pt-4 border-t border-neutral-100 flex items-center justify-between text-xs font-bold text-neutral-600">
+                  <span>{course.lessons} درس و پروژه</span>
+                  <span>{course.duration} آموزش ویدئویی</span>
                 </div>
               </div>
             </div>
@@ -242,44 +323,125 @@ export function LandingPage({ onNavigate, onOpenAuth, onSelectCourse }: LandingP
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="bg-[#6C5CE7] py-20 text-white px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-        <div className="max-w-4xl mx-auto text-center space-y-6 relative z-10">
-          <h2 className="text-3xl sm:text-5xl font-black">آماده‌اید ایده‌تان را به واقعیت تبدیل کنید؟</h2>
-          <p className="text-lg text-[#A29BFE] max-w-2xl mx-auto">
-            هم‌اکنون در باروین آکادمی ثبت‌نام کنید و با استفاده از جدیدترین متدهای Vibe Coding اولین نسخه محصول خود را بسازید.
+      {/* Pricing Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center space-y-3 mb-12">
+          <span className="text-xs font-bold text-[#6C5CE7] bg-[#A29BFE]/20 px-3 py-1 rounded-full">تعرفه‌ها و پلن‌ها</span>
+          <h2 className="text-3xl font-black text-neutral-900">سرمایه‌گذاری روی آینده شغلی خود</h2>
+          <p className="text-sm text-neutral-500 max-w-xl mx-auto">
+            پلن مناسب خود را انتخاب کنید و همین امروز به جمع سازندگان نرم‌افزار با هوش مصنوعی بپیوندید.
           </p>
-          <div className="flex flex-wrap justify-center gap-4 pt-4">
+
+          <div className="flex items-center justify-center gap-3 pt-4">
             <button
-              onClick={() => onOpenAuth?.('register')}
-              className="px-8 py-4 rounded-2xl bg-white text-[#6C5CE7] font-black text-lg hover:bg-neutral-100 transition shadow-2xl flex items-center gap-3"
+              onClick={() => setBillingCycle('monthly')}
+              className={`px-5 py-2 rounded-xl text-xs font-bold transition ${
+                billingCycle === 'monthly' ? 'bg-[#6C5CE7] text-white shadow' : 'bg-neutral-200 text-neutral-700'
+              }`}
             >
-              <Sparkles className="w-5 h-5" />
-              <span>ساخت حساب کاربری رایگان</span>
+              پرداخت ماهانه
+            </button>
+            <button
+              onClick={() => setBillingCycle('yearly')}
+              className={`px-5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                billingCycle === 'yearly' ? 'bg-[#6C5CE7] text-white shadow' : 'bg-neutral-200 text-neutral-700'
+              }`}
+            >
+              <span>پرداخت سالانه</span>
+              <span className="bg-amber-400 text-neutral-900 text-[10px] px-1.5 py-0.5 rounded font-black">۲۰٪ تخفیف</span>
             </button>
           </div>
         </div>
+
+        <div className="grid md:grid-cols-3 gap-8 items-stretch">
+          {plans.map((plan) => {
+            const price = billingCycle === 'monthly' ? plan.priceMonthly : plan.priceYearly;
+            return (
+              <div 
+                key={plan.id}
+                className={`bg-white rounded-3xl p-8 border transition flex flex-col justify-between ${
+                  plan.popular ? 'border-[#6C5CE7] shadow-xl ring-2 ring-[#6C5CE7]/20 relative' : 'border-neutral-200 shadow-sm'
+                }`}
+              >
+                {plan.popular && (
+                  <div className="absolute -top-4 right-8 bg-[#6C5CE7] text-white text-xs font-bold px-4 py-1.5 rounded-full shadow">
+                    {plan.badge}
+                  </div>
+                )}
+
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="text-xl font-bold text-neutral-900">{plan.name}</h3>
+                    <p className="text-xs text-neutral-500 mt-2">{plan.description}</p>
+                  </div>
+
+                  <div className="py-4 border-y border-neutral-100">
+                    <span className="text-3xl font-black text-neutral-900">
+                      {price === 0 ? 'رایگان' : (price ?? 0).toLocaleString()}
+                    </span>
+                    {price > 0 && <span className="text-xs text-neutral-500 mr-1.5">تومان / {billingCycle === 'monthly' ? ماهانه : سالانه}</span>}
+                  </div>
+
+                  <ul className="space-y-3">
+                    {plan.features.map((feature, idx) => (
+                      <li key={idx} className="flex items-center gap-2.5 text-xs text-neutral-700">
+                        <Check className="w-4 h-4 text-[#6C5CE7] shrink-0" />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-8">
+                  <button
+                    onClick={() => handlePurchase(plan)}
+                    disabled={purchaseLoading}
+                    className={`w-full py-3.5 rounded-2xl text-sm font-bold transition shadow-md ${
+                      plan.popular 
+                        ? 'bg-[#6C5CE7] hover:bg-[#5b4be2] text-white shadow-[#6C5CE7]/30' 
+                        : 'bg-neutral-900 hover:bg-neutral-800 text-white'
+                    }`}
+                  >
+                    {price === 0 ? 'شروع رایگان یادگیری' : 'خرید اشتراک و ثبت درخواست'}
+                  </button>
+                  <p className="text-[10px] text-center text-neutral-400 mt-2">تأیید سریع توسط تیم پشتیبانی</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-neutral-900 text-neutral-400 py-12 px-4 sm:px-6 lg:px-8 text-sm">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 border-b border-neutral-800 pb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#6C5CE7] text-white flex items-center justify-center font-black text-xl shadow-lg">
-              ب
+      {/* FAQ Section */}
+      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center space-y-3 mb-12">
+          <span className="text-xs font-bold text-[#6C5CE7] bg-[#A29BFE]/20 px-3 py-1 rounded-full">پرسش‌های متداول</span>
+          <h2 className="text-3xl font-black text-neutral-900">هرآنچه باید درباره باروین آکادمی بدانید</h2>
+        </div>
+
+        <div className="space-y-4">
+          {[
+            {
+              q: 'آیا برای شرکت در دوره‌ها نیاز به دانش قبلی برنامه‌نویسی دارم؟',
+              a: 'خیر! فلسفه Vibe Coding دقیقاً بر این مبناست که هوش مصنوعی کدها را می‌نویسد و شما با پرامپت‌نویسی و هدایت منطقی، نرم‌افزار خود را می‌سازید. دوره‌های مقدماتی از صفرِ صفر شروع می‌شوند.'
+            },
+            {
+              q: 'روند تأیید اشتراک و خرید پلن‌ها چگونه است؟',
+              a: 'پس از انتخاب پلن و ثبت درخواست، درخواست شما بلافاصله در سیستم ثبت شده و وضعیت آن به «در انتظار تأیید مدیر» در داشبوردتان تغییر می‌کند. ادمین‌های آکادمی درخواست را بررسی و فعال‌سازی می‌کنند.'
+            },
+            {
+              q: 'چه ابزارهایی در دوره‌ها آموزش داده می‌شوند؟',
+              a: 'مهم‌ترین ابزارها شامل Cursor IDE، Claude 3.5 Sonnet، ChatGPT، React، Tailwind CSS و پلتفرم‌های دیتابیس ابری هستند.'
+            }
+          ].map((faq, idx) => (
+            <div key={idx} className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm space-y-2">
+              <h3 className="font-bold text-base text-neutral-900">{faq.q}</h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">{faq.a}</p>
             </div>
-            <span className="font-black text-xl text-white">باروین آکادمی</span>
-          </div>
-          <div className="flex gap-6 font-bold">
-            <button onClick={() => onNavigate?.('catalog')} className="hover:text-white transition">دوره‌ها</button>
-            <button onClick={() => onOpenAuth?.('login')} className="hover:text-white transition">ورود</button>
-            <button onClick={() => onOpenAuth?.('register')} className="hover:text-white transition">ثبت‌نام</button>
-          </div>
+          ))}
         </div>
-        <div className="max-w-7xl mx-auto pt-8 text-center text-neutral-500 text-xs">
-          تمامی حقوق محفوظ است © ۱۴۰۳ - باروین آکادمی (مرجع تخصصی Vibe Coding و توسعه با هوش مصنوعی)
-        </div>
-      </footer>
+      </section>
+
     </div>
   );
 }
