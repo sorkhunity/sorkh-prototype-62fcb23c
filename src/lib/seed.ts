@@ -1,4 +1,5 @@
-import { Course, Lesson, PurchaseRequest } from './types';
+import { Course, Lesson } from './types';
+import { db } from './db';
 
 export const INITIAL_COURSES: Course[] = [
   {
@@ -47,7 +48,7 @@ export const INITIAL_LESSONS: Lesson[] = [
     id: 'les-1',
     courseId: 'course-1',
     title: 'مقدمه‌ای بر Vibe Coding و ساختار پروژه‌های هوش مصنوعی',
-    duration: '۱۵ دقیقه',
+    duration: '۱ ۱۵ دقیقه',
     videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
     order: 1,
     summary: 'آشنایی با نحوه تعامل با دستیارهای هوش مصنوعی و تفکیک ایده به اجزای قابل اجرا.'
@@ -68,7 +69,7 @@ export const INITIAL_LESSONS: Lesson[] = [
     duration: '۲۸ دقیقه',
     videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
     order: 3,
-    summary: 'تکمیل محصول نهایی و انتشار آن روی ها ابری اختصاصی.'
+    summary: 'تکمیل محصول نهایی و انتشار آن روی هاست ابری اختصاصی.'
   },
   {
     id: 'les-4',
@@ -81,10 +82,7 @@ export const INITIAL_LESSONS: Lesson[] = [
   }
 ];
 
-
 export async function seedInitialData() {
-  return seedDatabaseIfEmpty();
-}
   try {
     const existingCourses = await db.query('courses', { limit: 1 });
     if (existingCourses.rows.length === 0) {
