@@ -18,10 +18,16 @@ export default function App() {
   // Auth Modal State
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
 
+  const [authError, setAuthError] = useState<string | null>(null);
+
   // Seed initial data and check auth
   useEffect(() => {
     seedInitialData().then(() => {
       checkAuth();
+    }).catch(err => {
+      console.error(err);
+      setAuthError('خطا در راه‌اندازی اولیه سیستم');
+      setLoadingAuth(false);
     });
 
     const handleHashChange = () => {
@@ -38,10 +44,13 @@ export default function App() {
 
   const checkAuth = async () => {
     try {
+      setAuthError(null);
+      setLoadingAuth(true);
       const me = await auth.me();
       setCurrentUser(me.user);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Auth check error:', err);
+      setAuthError(err?.message || 'خطا در بارگذاری اطلاعات کاربر');
     } finally {
       setLoadingAuth(false);
     }
@@ -88,6 +97,24 @@ export default function App() {
         <div className="text-center space-y-4">
           <div className="w-12 h-12 border-4 border-[#6C5CE7] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-neutral-600 font-medium">در حال بارگذاری باروین آکادمی...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authError) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4" dir="rtl">
+        <div className="text-center space-y-4 bg-white p-8 rounded-3xl border border-neutral-200 shadow-sm max-w-md w-full">
+          <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto text-2xl font-black">!</div>
+          <h2 className="text-xl font-black text-neutral-900">خطای اتصال</h2>
+          <p className="text-neutral-600 text-sm">{authError}</p>
+          <button
+            onClick={() => checkAuth()}
+            className="w-full py-3 bg-[#6C5CE7] hover:bg-[#5b4be2] text-white font-bold rounded-xl transition shadow-md shadow-[#6C5CE7]/20"
+          >
+            تلاش مجدد
+          </button>
         </div>
       </div>
     );
