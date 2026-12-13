@@ -1,4 +1,4 @@
-import { Course, Lesson } from './types';
+import { Course, Lesson, PurchaseRequest } from './types';
 
 export const INITIAL_COURSES: Course[] = [
   {
@@ -10,7 +10,7 @@ export const INITIAL_COURSES: Course[] = [
     price: 1900000,
     level: 'مقدماتی تا پیشرفته',
     duration: '۴ هفته',
-    coverImage: '/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg',
+    coverImage: '/__l5e/assets-v1/85531db0-8da5-4e09-8569-8c196abbae41/prototype-beauty.jpg',
     lessonsCount: 12,
     rating: 4.9
   },
@@ -81,6 +81,21 @@ export const INITIAL_LESSONS: Lesson[] = [
   }
 ];
 
-export async function seedInitialData() {
-  return true;
+export async function seedDatabaseIfEmpty() {
+  try {
+    const existingCourses = await db.query('courses', { limit: 1 });
+    if (existingCourses.rows.length === 0) {
+      for (const c of INITIAL_COURSES) {
+        await db.insert('courses', c);
+      }
+    }
+    const existingLessons = await db.query('lessons', { limit: 1 });
+    if (existingLessons.rows.length === 0) {
+      for (const l of INITIAL_LESSONS) {
+        await db.insert('lessons', l);
+      }
+    }
+  } catch (err) {
+    console.error('Seeding error:', err);
+  }
 }
