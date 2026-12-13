@@ -34,6 +34,7 @@ export function AdminPanel({ currentUser, onNavigate }: AdminPanelProps) {
       setPurchases(pRes.purchases || []);
     } catch (err) {
       console.error('Error loading admin data:', err);
+      setError('خطا در بارگذاری اطلاعات پنل مدیریت. لطفاً دوباره تلاش کنید.');
     } finally {
       setLoading(false);
     }

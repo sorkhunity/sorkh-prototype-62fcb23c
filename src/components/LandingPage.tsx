@@ -379,7 +379,7 @@ export function LandingPage({ currentUser, onNavigate, onOpenAuth, onSelectCours
                     <span className="text-3xl font-black text-neutral-900">
                       {price === 0 ? 'رایگان' : (price ?? 0).toLocaleString()}
                     </span>
-                    {price > 0 && <span className="text-xs text-neutral-500 mr-1.5">تومان / {billingCycle === 'monthly' ? ماهانه : سالانه}</span>}
+                    {price > 0 && <span className="text-xs text-neutral-500 mr-1.5">تومان / {billingCycle === 'monthly' ? 'ماهانه' : 'سالانه'}</span>}
                   </div>
 
                   <ul className="space-y-3">
