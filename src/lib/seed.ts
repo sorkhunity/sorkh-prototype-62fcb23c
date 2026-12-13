@@ -11,7 +11,7 @@ export const INITIAL_COURSES: Course[] = [
     price: 1900000,
     level: 'مقدماتی تا پیشرفته',
     duration: '۴ هفته',
-    coverImage: '/__l5e/assets-v1/85531db0-8da5-4e09-8569-8c196abbae41/prototype-beauty.jpg',
+    coverImage: '/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg',
     lessonsCount: 12,
     rating: 4.9
   },
