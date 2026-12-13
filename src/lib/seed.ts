@@ -82,7 +82,7 @@ export const INITIAL_LESSONS: Lesson[] = [
   }
 ];
 
-export async function seedInitialData() {
+export const seedInitialData = async () => {
   try {
     const existingCourses = await db.query('courses', { limit: 1 });
     if (existingCourses.rows.length === 0) {
@@ -99,4 +99,4 @@ export async function seedInitialData() {
   } catch (err) {
     console.error('Seeding error:', err);
   }
-}
+};
