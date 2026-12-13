@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Sparkles, Mail, Lock, User, Briefcase, Lightbulb, AlertCircle } from 'lucide-react';
+import { X, Mail, Lock, User, Briefcase, Lightbulb, Sparkles } from 'lucide-react';
 import { auth } from '../lib/db';
 
 interface AuthModalProps {
@@ -11,13 +11,14 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ mode, onClose, onSuccess, switchToRegister, switchToLogin }: AuthModalProps) {
+  const [isLogin, setIsLogin] = useState(mode === 'login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [occupation, setOccupation] = useState('');
   const [idea, setIdea] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,211 +26,183 @@ export function AuthModal({ mode, onClose, onSuccess, switchToRegister, switchTo
     setLoading(true);
 
     try {
-      if (mode === 'login') {
+      if (isLogin) {
+        if (!email || !password) {
+          throw new Error('لطفاً ایمیل و رمز عبور را وارد کنید.');
+        }
         await auth.login({ email, password });
       } else {
-        if (!name.trim() || !email.trim() || !password.trim()) {
-          throw new Error('لطفاً فیلدهای ضروری (نام، ایمیل، رمز عبور) را تکمیل کنید.');
+        if (!name || !email || !password) {
+          throw new Error('لطفاً فیلدهای ضروری (نام، ایمیل و رمز عبور) را پر کنید.');
         }
         await auth.register({
           name,
           email,
           password,
           profile: {
-            occupation: occupation || 'کاربر جدید',
-            idea: idea || 'ساخت محصول دیجیتال با هوش مصنوعی',
-            learningGoal: 'یادگیری Vibe Coding'
-          }
+            occupation: occupation || 'برنامه‌نویس / علاقمند به هوش مصنوعی',
+            idea: idea || 'ساخت محصول با هوش مصنوعی',
+            streak: 1,
+            completedLessons: [],
+            enrolledCourses: [],
+          },
         });
       }
       onSuccess?.();
-      onClose?.();
     } catch (err: any) {
-      setError(err.message || 'خطا در عملیات. لطفاً مجدد تلاش کنید.');
+      setError(err.message || 'خطا در عملیات ورود/ثبت‌نام');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
       <div 
-        className="absolute inset-0" 
-        onClick={onClose} 
-      />
-      
-      <div className="relative w-full max-w-lg bg-[#F8F9FA] rounded-3xl shadow-2xl overflow-hidden border border-[#A29BFE]/30 z-10">
-        {/* Header banner */}
-        <div className="bg-[#6C5CE7] text-white p-6 sm:p-8 relative">
-          <button 
+        className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-neutral-100 overflow-hidden relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header decoration */}
+        <div className="bg-gradient-to-r from-[#6C5CE7] to-[#A29BFE] p-6 text-white relative">
+          <button
             onClick={onClose}
-            className="absolute top-5 start-5 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+            className="absolute top-4 left-4 w-9 h-9 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center transition"
             aria-label="بستن"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5 text-white" />
           </button>
           
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-white text-[#6C5CE7] flex items-center justify-center font-bold">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h3 className="text-xl sm:text-2xl font-black">
-              {mode === 'login' ? 'ورود به باروین آکادمی' : 'ثبت‌نام در باروین آکادمی'}
-            </h3>
+          <div className="flex items-center gap-2 bg-white/20 w-fit px-3 py-1 rounded-full text-xs font-bold mb-3">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>باروین آکادمی</span>
           </div>
-          <p className="text-[#A29BFE] text-sm">
-            {mode === 'login' 
-              ? 'دسترسی سریع به دوره‌های Vibe Coding و داشبورد پیشرفت شخصی' 
-              : 'ایده خام خود را بدون نیاز به برنامه‌نویسی در کمتر از ۳۰ روز به محصول تبدیل کنید'}
+          
+          <h2 className="text-2xl font-black">
+            {isLogin ? 'ورود به حساب کاربری' : 'ثبت‌نام در باروین آکادمی'}
+          </h2>
+          <p className="text-xs text-white/80 mt-1">
+            {isLogin ? 'برای ادامه یادگیری Vibe Coding وارد شوید' : 'پلتفرم آموزش ساخت نرم‌افزار با هوش مصنوعی'}
           </p>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3.5 rounded-xl bg-[#F8F9FA] border border-[#A29BFE] text-[#6C5CE7] text-sm flex items-center gap-2.5">
-              <AlertCircle className="w-5 h-5 shrink-0" />
-              <span>{error}</span>
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3.5 rounded-2xl font-medium">
+              {error}
             </div>
           )}
 
-          {mode === 'register' && (
+          {!isLogin && (
             <div>
-              <label className="block text-sm font-bold text-neutral-800 mb-1.5" htmlFor="name">
-                نام و نام خانوادگی <span className="text-[#6C5CE7]">*</span>
-              </label>
+              <label className="block text-xs font-bold text-neutral-700 mb-1.5">نام و نام خانوادگی</label>
               <div className="relative">
-                <span className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-neutral-400">
-                  <User className="w-4 h-4" />
-                </span>
-                <input 
-                  id="name"
-                  type="text" 
+                <User className="absolute right-3.5 top-3.5 w-4 h-4 text-neutral-400" />
+                <input
+                  type="text"
                   required
+                  placeholder="مثال: سارا احمدی"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: سارا (مدیر بازاریابی)"
-                  className="w-full ps-11 pe-4 py-3 bg-white border border-neutral-300 rounded-xl focus:ring-2 focus:ring-[#6C5CE7] focus:outline-none text-neutral-800 text-sm"
+                  className="w-full pr-10 pl-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-[#6C5CE7]"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-bold text-neutral-800 mb-1.5" htmlFor="email">
-              ایمیل <span className="text-[#6C5CE7]">*</span>
-            </label>
+            <label className="block text-xs font-bold text-neutral-700 mb-1.5">پست الکترونیک (ایمیل)</label>
             <div className="relative">
-              <span className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-neutral-400">
-                <Mail className="w-4 h-4" />
-              </span>
-              <input 
-                id="email"
-                type="email" 
+              <Mail className="absolute right-3.5 top-3.5 w-4 h-4 text-neutral-400" />
+              <input
+                type="email"
                 required
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="w-full ps-11 pe-4 py-3 bg-white border border-neutral-300 rounded-xl focus:ring-2 focus:ring-[#6C5CE7] focus:outline-none text-neutral-800 text-sm"
+                className="w-full pr-10 pl-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-[#6C5CE7]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-bold text-neutral-800 mb-1.5" htmlFor="password">
-              رمز عبور <span className="text-[#6C5CE7]">*</span>
-            </label>
+            <label className="block text-xs font-bold text-neutral-700 mb-1.5">رمز عبور</label>
             <div className="relative">
-              <span className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-neutral-400">
-                <Lock className="w-4 h-4" />
-              </span>
-              <input 
-                id="password"
-                type="password" 
+              <Lock className="absolute right-3.5 top-3.5 w-4 h-4 text-neutral-400" />
+              <input
+                type="password"
                 required
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="حداقل ۶ کاراکتر"
-                className="w-full ps-11 pe-4 py-3 bg-white border border-neutral-300 rounded-xl focus:ring-2 focus:ring-[#6C5CE7] focus:outline-none text-neutral-800 text-sm"
+                className="w-full pr-10 pl-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-[#6C5CE7]"
               />
             </div>
           </div>
 
-          {mode === 'register' && (
+          {!isLogin && (
             <>
               <div>
-                <label className="block text-sm font-bold text-neutral-800 mb-1.5" htmlFor="occupation">
-                  شغل یا تخصص فعلی
-                </label>
+                <label className="block text-xs font-bold text-neutral-700 mb-1.5">شغل فعلی شما</label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-neutral-400">
-                    <Briefcase className="w-4 h-4" />
-                  </span>
-                  <input 
-                    id="occupation"
-                    type="text" 
+                  <Briefcase className="absolute right-3.5 top-3.5 w-4 h-4 text-neutral-400" />
+                  <input
+                    type="text"
+                    placeholder="مثال: طراح، توسعه‌دهنده، مدیر مارکتینگ"
                     value={occupation}
                     onChange={(e) => setOccupation(e.target.value)}
-                    placeholder="مثال: مدیر بازاریابی، طراح گرافیک"
-                    className="w-full ps-11 pe-4 py-3 bg-white border border-neutral-300 rounded-xl focus:ring-2 focus:ring-[#6C5CE7] focus:outline-none text-neutral-800 text-sm"
+                    className="w-full pr-10 pl-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-[#6C5CE7]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-neutral-800 mb-1.5" htmlFor="idea">
-                  ایده یا محصولی که می‌خواهید بسازید
-                </label>
+                <label className="block text-xs font-bold text-neutral-700 mb-1.5">ایده یا هدف ساخت نرم‌افزار شما</label>
                 <div className="relative">
-                  <span className="absolute top-3.5 start-3.5 pointer-events-none text-neutral-400">
-                    <Lightbulb className="w-4 h-4" />
-                  </span>
-                  <textarea 
-                    id="idea"
-                    rows={2}
+                  <Lightbulb className="absolute right-3.5 top-3.5 w-4 h-4 text-neutral-400" />
+                  <input
+                    type="text"
+                    placeholder="مثال: ساخت اپلیکیشن رزرو کلینیک زیبایی"
                     value={idea}
                     onChange={(e) => setIdea(e.target.value)}
-                    placeholder="مثال: پلتفرم رزرو خدمات زیبایی یا اپلیکیشن فروشگاهی"
-                    className="w-full ps-11 pe-4 py-3 bg-white border border-neutral-300 rounded-xl focus:ring-2 focus:ring-[#6C5CE7] focus:outline-none text-neutral-800 text-sm"
+                    className="w-full pr-10 pl-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-[#6C5CE7]"
                   />
                 </div>
               </div>
             </>
           )}
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={loading}
-            className="w-full py-3.5 px-6 rounded-xl font-extrabold bg-[#6C5CE7] text-white hover:bg-[#6C5CE7] transition shadow-lg shadow-[#6C5CE7]/30 flex items-center justify-center gap-2 mt-4 disabled:opacity-50"
+            className="w-full py-3.5 bg-[#6C5CE7] hover:bg-[#5b4be2] text-white font-black text-sm rounded-2xl shadow-lg shadow-[#6C5CE7]/30 transition disabled:opacity-50 mt-2"
           >
-            {loading ? (
-              <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <>
-                <Sparkles className="w-5 h-5" />
-                <span>{mode === 'login' ? 'ورود به حساب کاربری' : 'تکمیل ثبت‌نام و شروع یادگیری'}</span>
-              </>
-            )}
+            {loading ? 'لطفاً صبر کنید...' : isLogin ? 'ورود به حساب' : 'تکمیل ثبت‌نام و شروع یادگیری'}
           </button>
 
-          <div className="text-center pt-3 border-t border-neutral-200">
-            {mode === 'login' ? (
-              <p className="text-sm text-neutral-600">
+          <div className="text-center pt-2">
+            {isLogin ? (
+              <p className="text-xs text-neutral-500">
                 حساب کاربری ندارید؟{' '}
-                <button 
-                  type="button" 
-                  onClick={switchToRegister} 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLogin(false);
+                    switchToRegister?.();
+                  }}
                   className="text-[#6C5CE7] font-bold hover:underline"
                 >
                   ثبت‌نام کنید
                 </button>
               </p>
             ) : (
-              <p className="text-sm text-neutral-600">
+              <p className="text-xs text-neutral-500">
                 قبلاً ثبت‌نام کرده‌اید؟{' '}
-                <button 
-                  type="button" 
-                  onClick={switchToLogin} 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLogin(true);
+                    switchToLogin?.();
+                  }}
                   className="text-[#6C5CE7] font-bold hover:underline"
                 >
                   وارد شوید

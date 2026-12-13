@@ -262,7 +262,7 @@ export function LandingPage({ currentUser, onNavigate, onOpenAuth, onSelectCours
               duration: '۱۲ ساعت',
               lessons: 14,
               rating: 4.9,
-              image: '/__l5e/assets-v1/98d8ffa5-5795-43d1-9483-36cf17ba7406/prototype-tech.jpg'
+              image: '/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg'
             },
             {
               id: 'course-2',
@@ -272,7 +272,7 @@ export function LandingPage({ currentUser, onNavigate, onOpenAuth, onSelectCours
               duration: '۸ ساعت',
               lessons: 10,
               rating: 4.8,
-              image: '/__l5e/assets-v1/1976ccb6-1d2e-4dd1-8031-88f332e16f8a/prototype-finance.jpg'
+              image: '/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg'
             },
             {
               id: 'course-3',

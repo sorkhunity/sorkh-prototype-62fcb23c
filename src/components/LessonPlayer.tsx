@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { ArrowRight, CheckCircle2, PlayCircle, BookOpen, Sparkles, Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { db, auth } from '../lib/db';
+import { Play, CheckCircle2, Clock, BookOpen, ArrowRight, Award, MessageSquare, Sparkles } from 'lucide-react';
+import { db } from '../lib/db';
 import { Course, Lesson } from '../lib/types';
 
 interface LessonPlayerProps {
-  courseId: string;
+  courseId: string | null;
   onBackToCatalog: () => void;
   onOpenDashboard: () => void;
 }
@@ -13,84 +13,97 @@ export function LessonPlayer({ courseId, onBackToCatalog, onOpenDashboard }: Les
   const [course, setCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [currentLesson, setCurrentLesson] = useState<Lesson | null>(null);
-  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [completedLessons, setCompletedLessons] = useState<string[]>([]);
+  const [aiSummary, setAiSummary] = useState<string>('');
+  const [loadingAi, setLoadingAi] = useState(false);
 
   useEffect(() => {
-    let isMounted = true;
-    async function loadCourseData() {
-      try {
-        const c = await db.get('courses', courseId);
-        if (isMounted && c) setCourse(c as Course);
-
-        const lRes = await db.query('lessons', {
-          where: { courseId }
-        });
-        if (isMounted && lRes.rows) {
-          const sorted = (lRes.rows as Lesson[]).sort((a, b) => a.order - b.order);
-          setLessons(sorted);
-          if (sorted.length > 0) {
-            setCurrentLesson(sorted[0]);
-          }
-        }
-
-        const me = await auth.me();
-        if (isMounted && me && me.user && me.user.profile && me.user.profile.completedLessons) {
-          setCompletedLessonIds(me.user.profile.completedLessons);
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
+    if (courseId) {
+      loadCourseData(courseId);
     }
-    loadCourseData();
-    return () => {
-      isMounted = false;
-    };
   }, [courseId]);
 
-  const toggleLessonComplete = async (lessonId: string) => {
-    let updated: string[];
-    if (completedLessonIds.includes(lessonId)) {
-      updated = completedLessonIds.filter(id => id !== lessonId);
-    } else {
-      updated = [...completedLessonIds, lessonId];
-    }
-    setCompletedLessonIds(updated);
-
+  const loadCourseData = async (id: string) => {
     try {
-      const me = await auth.me();
-      if (me && me.user) {
-        const currentProfile = me.user.profile || {};
-        await db.update('users', me.user.id, {
-          profile: {
-            ...currentProfile,
-            completedLessons: updated
-          }
-        });
+      setLoading(true);
+      const c = await db.get('courses', id);
+      setCourse(c);
+
+      const res = await db.query('lessons', {
+        where: { courseId: id },
+        order: { field: 'order', dir: 'asc' }
+      });
+      const lessonList = res.rows || [];
+      setLessons(lessonList);
+      if (lessonList.length > 0) {
+        setCurrentLesson(lessonList[0]);
+      }
+
+      // Load user completed lessons
+      const me = await db.get('profiles', id); // or auth user profile
+      // For demo, check completed lessons
+      const userRes = await db.query('profiles', {});
+      if (userRes.rows.length > 0) {
+        setCompletedLessons(userRes.rows[0].completedLessons || []);
       }
     } catch (err) {
-      console.error('Error updating completed lessons', err);
+      console.error('Error loading lesson player:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleComplete = async (lessonId: string) => {
+    let updated = [...completedLessons];
+    if (updated.includes(lessonId)) {
+      updated = updated.filter(id => id !== lessonId);
+    } else {
+      updated.push(lessonId);
+    }
+    setCompletedLessons(updated);
+    
+    // Save to profile if needed
+    try {
+      const profiles = await db.query('profiles', {});
+      if (profiles.rows.length > 0) {
+        await db.update('profiles', profiles.rows[0].id, { completedLessons: updated });
+      }
+    } catch (err) {
+      console.error('Error saving progress:', err);
+    }
+  };
+
+  const handleGenerateAiNotes = async () => {
+    if (!currentLesson) return;
+    try {
+      setLoadingAi(true);
+      const prompt = `خلاصه نکات کلیدی و چک‌لیست کاربردی برای این درس از دوره آموزشی باروین آکادمی بنویس: عنوان درس: ${currentLesson.title} - خلاصه موضوع: ${currentLesson.summary}`;
+      const res = await ai.generate(prompt);
+      setAiSummary(res);
+    } catch (err) {
+      setAiSummary('خطا در تولید خلاصه‌ی هوش مصنوعی. لطفاً دوباره تلاش کنید.');
+    } finally {
+      setLoadingAi(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#6C5CE7] border-t-transparent rounded-full animate-spin" />
+      <div className="max-w-7xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="w-12 h-12 border-4 border-[#6C5CE7] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-neutral-600 font-medium">در حال آماده‌سازی کلاس درس...</p>
       </div>
     );
   }
 
   if (!course) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] p-12 text-center space-y-4" dir="rtl">
-        <h2 className="text-xl font-bold text-neutral-800">دوره مورد نظر یافت نشد.</h2>
+      <div className="max-w-7xl mx-auto px-4 py-20 text-center space-y-4">
+        <h2 className="text-2xl font-bold text-neutral-800">دوره مورد نظر یافت نشد</h2>
         <button 
           onClick={onBackToCatalog}
-          className="px-6 py-2.5 rounded-xl bg-[#6C5CE7] text-white text-xs font-bold"
+          className="px-6 py-2.5 bg-[#6C5CE7] text-white rounded-xl font-bold text-xs"
         >
           بازگشت به کاتالوگ دوره‌ها
         </button>
@@ -98,166 +111,161 @@ export function LessonPlayer({ courseId, onBackToCatalog, onOpenDashboard }: Les
     );
   }
 
-  const completedCount = lessons.filter(l => completedLessonIds.includes(l.id)).length;
-  const progressPercent = lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0;
+  const progressPercent = lessons.length > 0 ? Math.round((completedLessons.filter(id => lessons.some(l => l.id === id)).length / lessons.length) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col pt-20" dir="rtl">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       
-      {/* Top Navbar for Player */}
-      <div className="bg-white border-b border-neutral-200 px-4 sm:px-8 py-3 flex items-center justify-between sticky top-16 z-30">
+      {/* Top Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm">
         <div className="flex items-center gap-4">
           <button 
             onClick={onBackToCatalog}
-            className="flex items-center gap-1.5 text-xs font-bold text-neutral-600 hover:text-[#6C5CE7] bg-neutral-100 px-3 py-2 rounded-xl transition"
+            className="w-10 h-10 rounded-2xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition"
           >
-            <ArrowRight className="w-4 h-4" />
-            <span>کاتالوگ</span>
+            <ArrowRight className="w-5 h-5" />
           </button>
           <div>
-            <span className="text-[10px] text-[#6C5CE7] font-bold block">پلیر اختصاصی باروین آکادمی</span>
-            <h1 className="text-sm sm:text-base font-black text-neutral-900">{course.title}</h1>
+            <span className="text-xs font-bold text-[#6C5CE7]">{course.category}</span>
+            <h1 className="text-xl font-black text-neutral-900">{course.title}</h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="hidden sm:flex items-center gap-3">
-            <div className="text-start">
-              <span className="text-[10px] text-neutral-500 block">پیشرفت دوره</span>
-              <span className="text-xs font-black text-[#6C5CE7]">{progressPercent}% تکمیل شده</span>
-            </div>
-            <div className="w-24 h-2 bg-neutral-200 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-[#6C5CE7] transition-all duration-500" 
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+        <div className="flex items-center gap-6">
+          <div className="w-48 bg-neutral-100 rounded-full h-3 overflow-hidden">
+            <div 
+              className="bg-gradient-to-r from-[#6C5CE7] to-[#A29BFE] h-full transition-all duration-500" 
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
-
-          <button 
-            onClick={onOpenDashboard}
-            className="px-4 py-2 rounded-xl bg-[#6C5CE7] text-white text-xs font-bold hover:bg-[#6C5CE7] transition shadow-md shadow-[#6C5CE7]/20 flex items-center gap-1.5"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>داشبورد من</span>
-          </button>
+          <span className="text-xs font-bold text-neutral-700">{progressPercent}% تکمیل شده</span>
         </div>
       </div>
 
-      {/* Main Player Workspace */}
-      <div className="flex-1 flex flex-col lg:flex-row relative">
+      {/* Main Grid */}
+      <div className="grid lg:grid-cols-3 gap-8">
         
         {/* Video & Current Lesson Area */}
-        <div className="flex-1 p-4 sm:p-8 space-y-6 overflow-y-auto">
-          {currentLesson ? (
-            <div className="space-y-6 max-w-4xl mx-auto">
-              
-              {/* Video Player Mock / Container */}
-              <div className="relative aspect-video rounded-3xl overflow-hidden bg-neutral-900 shadow-2xl border border-neutral-800 flex items-center justify-center group">
-                <img 
-                  src={course.coverImage} 
-                  alt={currentLesson.title}
-                  className="absolute inset-0 w-full h-full object-cover opacity-50 blur-[2px]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                
-                <div className="relative z-10 text-center space-y-3 p-6">
-                  <button 
-                    onClick={() => toggleLessonComplete(currentLesson.id)}
-                    className="w-16 h-16 rounded-full bg-[#6C5CE7] text-white flex items-center justify-center mx-auto shadow-2xl hover:scale-110 transition duration-300"
-                    title="پخش ویدیوی آموزشی"
-                  >
-                    <PlayCircle className="w-8 h-8" />
-                  </button>
-                  <h3 className="text-lg sm:text-xl font-bold text-white">{currentLesson.title}</h3>
-                  <p className="text-xs text-[#A29BFE]">مدت زمان: {currentLesson.duration}</p>
-                </div>
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-black rounded-3xl overflow-hidden shadow-2xl aspect-video relative flex items-center justify-center group">
+            <img 
+              src={course.coverImage || '/__l5e/assets-v1/459d47c5-f16d-4fab-a010-5ab0d6e5f8eb/prototype-education.jpg'} 
+              alt={currentLesson?.title}
+              className="w-full h-full object-cover opacity-60"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-8 text-white space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="bg-[#6C5CE7] text-white px-3 py-1 rounded-full text-xs font-bold">درس فعلی</span>
+                <span className="text-xs text-neutral-300 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {currentLesson?.duration}
+                </span>
               </div>
-
-              {/* Lesson Details & Checkbox */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200 shadow-sm space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-100">
-                  <div>
-                    <span className="text-xs font-bold text-[#F8F9FA] bg-[#A29BFE]/20 px-3 py-1 rounded-full">
-                      درس شماره {currentLesson.order}
-                    </span>
-                    <h2 className="text-xl sm:text-2xl font-black text-neutral-900 mt-2">
-                      {currentLesson.title}
-                    </h2>
-                  </div>
-
-                  <button
-                    onClick={() => toggleLessonComplete(currentLesson.id)}
-                    className={`px-5 py-3 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition shadow-sm ${
-                      completedLessonIds.includes(currentLesson.id)
-                        ? 'bg-[#F8F9FA] text-[#6C5CE7] border border-[#A29BFE]'
-                        : 'bg-[#6C5CE7] text-white hover:bg-[#6C5CE7] shadow-[#6C5CE7]/30'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>
-                      {completedLessonIds.includes(currentLesson.id) ? 'این درس تکمیل شد (تغییر وضعیت)' : 'علامت‌گذاری به عنوان تکمیل‌شده'}
-                    </span>
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  <h4 className="text-sm font-black text-neutral-800">خلاصه و نکات کلیدی درس:</h4>
-                  <p className="text-sm text-neutral-600 leading-relaxed bg-[#F8F9FA] p-5 rounded-2xl border border-neutral-200">
-                    {currentLesson.summary}
-                  </p>
-                </div>
+              <h2 className="text-2xl font-black">{currentLesson?.title}</h2>
+            </div>
+            
+            {/* Play Button Simulation */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-20 h-20 bg-[#6C5CE7]/90 hover:bg-[#6C5CE7] text-white rounded-full flex items-center justify-center shadow-2xl cursor-pointer hover:scale-110 transition duration-300">
+                <Play className="w-8 h-8 fill-current mr-1" />
               </div>
-
             </div>
-          ) : (
-            <div className="text-center py-20">
-              <p className="text-neutral-500">درسی برای این دوره ثبت نشده است.</p>
-            </div>
-          )}
-        </div>
-
-        {/* Sidebar Curriculum */}
-        <div className={`w-full lg:w-96 bg-white border-s border-neutral-200 flex flex-col transition-all duration-300 ${sidebarOpen ? '' : 'lg:w-16'}`}>
-          <div className="p-4 border-b border-neutral-200 flex items-center justify-between bg-[#F8F9FA]">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-[#6C5CE7]" />
-              <span className="text-sm font-black text-neutral-900">سرفصل‌های دوره</span>
-            </div>
-            <span className="text-xs font-bold text-neutral-500">
-              {lessons.length} درس
-            </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-neutral-100">
-            {lessons.map((lesson, idx) => {
-              const isSelected = currentLesson?.id === lesson.id;
-              const isCompleted = completedLessonIds.includes(lesson.id);
-
-              return (
+          {/* Lesson Details & AI Summary */}
+          <div className="bg-white rounded-3xl p-8 border border-neutral-200 shadow-sm space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-neutral-900">توضیحات و نکات کلیدی درس</h3>
+              {currentLesson && (
                 <button
-                  key={lesson.id}
-                  onClick={() => setCurrentLesson(lesson)}
-                  className={`w-full p-4 text-start flex items-start gap-3 transition ${
-                    isSelected ? 'bg-[#A29BFE]/20 border-s-4 border-[#6C5CE7]' : 'hover:bg-neutral-50'
+                  onClick={() => toggleComplete(currentLesson.id)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    completedLessons.includes(currentLesson.id)
+                      ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                      : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
                   }`}
                 >
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold ${
-                    isCompleted ? 'bg-[#6C5CE7] text-white' : 'bg-neutral-200 text-neutral-700'
-                  }`}>
-                    {isCompleted ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{completedLessons.includes(currentLesson.id) ? 'تکمیل شده' : 'علامت به عنوان تکمیل شده'}</span>
+                </button>
+              )}
+            </div>
+
+            <p className="text-sm text-neutral-700 leading-relaxed">
+              {currentLesson?.summary}
+            </p>
+
+            {/* AI Assistant Box */}
+            <div className="bg-gradient-to-br from-[#A29BFE]/10 to-[#6C5CE7]/5 border border-[#A29BFE]/30 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[#6C5CE7] font-bold text-sm">
+                  <Sparkles className="w-5 h-5" />
+                  <span>دستیار هوش مصنوعی باروین</span>
+                </div>
+                <button
+                  onClick={handleGenerateAiNotes}
+                  disabled={loadingAi}
+                  className="px-4 py-2 bg-[#6C5CE7] hover:bg-[#5b4be2] text-white font-bold text-xs rounded-xl transition shadow-md shadow-[#6C5CE7]/20"
+                >
+                  {loadingAi ? 'در حال تولید...' : 'تولید خلاصه و چک‌لیست با AI'}
+                </button>
+              </div>
+
+              {aiSummary && (
+                <div className="bg-white p-4 rounded-xl border border-neutral-200 text-xs text-neutral-800 leading-relaxed whitespace-pre-line">
+                  {aiSummary}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Lessons List Sidebar */}
+        <div className="bg-white rounded-3xl p-6 border border-neutral-200 shadow-sm space-y-4 h-fit sticky top-6">
+          <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
+            <h3 className="font-black text-base text-neutral-900">سرفصل‌های دوره</h3>
+            <span className="text-xs font-bold text-neutral-500">{lessons.length} درس</span>
+          </div>
+
+          <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+            {lessons.map((lesson, idx) => {
+              const isSelected = currentLesson?.id === lesson.id;
+              const isCompleted = completedLessons.includes(lesson.id);
+
+              return (
+                <div
+                  key={lesson.id}
+                  onClick={() => setCurrentLesson(lesson)}
+                  className={`p-4 rounded-2xl cursor-pointer transition flex items-center justify-between gap-3 border ${
+                    isSelected 
+                      ? 'bg-[#6C5CE7]/10 border-[#6C5CE7] text-[#6C5CE7]' 
+                      : 'bg-neutral-50 hover:bg-neutral-100 border-neutral-200 text-neutral-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black ${
+                      isCompleted ? 'bg-emerald-600 text-white' : isSelected ? 'bg-[#6C5CE7] text-white' : 'bg-neutral-200 text-neutral-700'
+                    }`}>
+                      {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-xs leading-snug">{lesson.title}</h4>
+                      <span className="text-[10px] text-neutral-400">{lesson.duration}</span>
+                    </div>
                   </div>
                   
-                  <div className="flex-1 space-y-1">
-                    <h4 className={`text-xs font-bold line-clamp-1 ${isSelected ? 'text-[#6C5CE7]' : 'text-neutral-800'}`}>
-                      {lesson.title}
-                    </h4>
-                    <span className="text-[10px] text-neutral-400 block">{lesson.duration}</span>
-                  </div>
-                </button>
+                  <Play className={`w-4 h-4 shrink-0 ${isSelected ? 'text-[#6C5CE7]' : 'text-neutral-400'}`} />
+                </div>
               );
             })}
           </div>
+
+          <button
+            onClick={onOpenDashboard}
+            className="w-full py-3 bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs rounded-2xl transition shadow-md"
+          >
+            مشاهده گزارش پیشرفت در داشبورد
+          </button>
         </div>
 
       </div>
